@@ -1,6 +1,8 @@
 """Generates the fictional sample documents used by the demo workspace and tests.
 All names, numbers and organisations are made up."""
 import random
+
+import numpy as np
 from pathlib import Path
 
 from docx import Document as Docx
@@ -209,3 +211,94 @@ for i, (hi, en) in enumerate(hlines):
         d.text((x, 36 + 52 * i), en, fill=20, font=lfont)
 img.rotate(0.8, expand=True, fillcolor=250, resample=Image.BICUBIC).save(OUT / "hindi_fir_scan.png")
 print("extra samples written")
+
+
+# ---- Evidence photo: ID proof shot on a phone (EXIF + GPS), one field edited afterwards ----
+def evidence_photo(name="id_proof_photo.jpg"):
+    import io
+    from fractions import Fraction
+
+    rng = np.random.default_rng(7)
+    w, h = 1600, 1150
+    yy, xx = np.mgrid[0:h, 0:w]
+    grain = (np.sin(xx / 9.0 + np.sin(yy / 47.0) * 3) * 12).astype(np.float32)
+    base = np.stack([110 + grain, 78 + grain * 0.8, 52 + grain * 0.6], axis=-1)
+    base += (1 - yy / h)[..., None] * 25
+    base += rng.normal(0, 6, base.shape)
+    desk = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
+    head = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 38)
+    body = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 36)
+
+    def compose(dob):
+        card = Image.new("RGB", (1120, 700), (246, 244, 236))
+        d = ImageDraw.Draw(card)
+        d.rectangle([0, 0, 1120, 90], fill=(222, 120, 40))
+        d.text((30, 22), "IDENTITY PROOF - RESIDENT CARD", font=head, fill=(255, 255, 255))
+        d.rectangle([30, 130, 260, 400], outline=(90, 90, 90), width=3, fill=(205, 210, 215))
+        d.ellipse([95, 170, 195, 270], fill=(150, 155, 160))
+        d.rectangle([75, 280, 215, 390], fill=(150, 155, 160))
+        lines = ["Name: Rahul Mehta", f"DOB: {dob}", "Gender: Male", "Aadhaar: 4821 7730 1955",
+                 "Mobile: +91 98765 43210", "Address: 12 Navrangpura, Ahmedabad"]
+        for i, line in enumerate(lines):
+            d.text((300, 135 + i * 72), line, font=body, fill=(25, 25, 25))
+        card = card.rotate(-1.5, expand=True, fillcolor=(0, 0, 0), resample=Image.BICUBIC)
+        img = desk.copy()
+        img.paste(card, (230, 200), Image.fromarray((np.array(card).sum(axis=2) > 0).astype(np.uint8) * 255))
+        return img
+
+    original, edited = compose("14/03/1991"), compose("14/03/1981")
+    buf = io.BytesIO()
+    original.save(buf, "JPEG", quality=70)  # the phone camera's JPEG
+    shot = Image.open(io.BytesIO(buf.getvalue())).convert("RGB")
+    # The later edit: the changed DOB region is pasted from an uncompressed source (what ELA catches).
+    diff = np.abs(np.asarray(original, np.int16) - np.asarray(edited, np.int16)).sum(axis=2) > 0
+    ys, xs = np.where(diff)
+    box = (int(xs.min()) - 40, int(ys.min()) - 12, int(xs.max()) + 40, int(ys.max()) + 12)
+    shot.paste(edited.crop(box), box[:2])
+
+    exif = Image.Exif()
+    exif[271] = "samsung"
+    exif[272] = "Galaxy S24"
+    exif[305] = "Snapseed 2.21"
+    exif[306] = "2026:11:28 19:42:10"
+    exif[0x8769] = {36867: "2026:11:28 19:42:10"}
+    dms = lambda v: (Fraction(int(v)), Fraction(int(v * 60 % 60)), Fraction(round(v * 3600 % 60 * 100), 100))  # noqa: E731
+    exif[0x8825] = {1: "N", 2: dms(23.0225), 3: "E", 4: dms(72.5714)}
+    shot.save(OUT / name, "JPEG", quality=92, exif=exif)
+    print("wrote", name)
+
+
+# ---- Voice statement (synthetic voice via espeak-ng, encoded as Ogg/Opus) ----
+def voice_statement(name="victim_statement.ogg"):
+    import shutil
+    import subprocess
+    import tempfile
+
+    import av
+
+    if not shutil.which("espeak-ng"):
+        print("skip", name, "(install espeak-ng)")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = f"{tmp}/s.wav"
+        subprocess.run(["espeak-ng", "-v", "en-us", "-s", "140", "-w", wav,
+                        "This is a statement from Rahul Mehta about the stolen phone. My mobile number is plus nine one, "
+                        "nine eight seven six five, four three two one zero. The phone was taken on twenty eighth "
+                        "November near the bus stand."], check=True)
+        src, out = av.open(wav), av.open(str(OUT / name), "w")
+        stream = out.add_stream("libopus", rate=48000)
+        stream.bit_rate, stream.layout = 24000, "mono"
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=48000)
+        for frame in src.decode(audio=0):
+            for f in resampler.resample(frame):
+                for packet in stream.encode(f):
+                    out.mux(packet)
+        for packet in stream.encode(None):
+            out.mux(packet)
+        out.close()
+    print("wrote", name)
+
+
+if __name__ == "__main__":
+    evidence_photo()
+    voice_statement()

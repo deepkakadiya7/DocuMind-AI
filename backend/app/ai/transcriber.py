@@ -1,4 +1,7 @@
-"""Optional speech-to-text with faster-whisper (CTranslate2 Whisper, CPU friendly)."""
+"""Speech-to-text with faster-whisper (CTranslate2 Whisper, int8 on CPU).
+
+Returns word-level timestamps so spoken personal data can be bleeped in the
+protected copy of the recording."""
 from functools import lru_cache
 
 from ..core.config import get_settings
@@ -6,11 +9,30 @@ from ..core.config import get_settings
 
 @lru_cache(maxsize=1)
 def _model():
-    from faster_whisper import WhisperModel  # installed via requirements-ml.txt
-    return WhisperModel(get_settings().whisper_model, device="cpu", compute_type="int8")
+    from faster_whisper import WhisperModel
+    settings = get_settings()
+    return WhisperModel(settings.whisper_model, device="cpu", compute_type="int8", cpu_threads=2,
+                        download_root=settings.whisper_cache or None)
 
 
-def transcribe(path: str) -> tuple[str, str]:
-    segments, info = _model().transcribe(path, vad_filter=True, beam_size=5)
-    text = " ".join(seg.text.strip() for seg in segments)
-    return text, info.language
+def transcribe(path: str) -> dict:
+    try:
+        return _run(path)
+    finally:
+        if not get_settings().whisper_keep_loaded:  # small servers: free ~150 MB between recordings
+            _model.cache_clear()
+            import gc
+            gc.collect()
+
+
+def _run(path: str) -> dict:
+    segments, info = _model().transcribe(path, vad_filter=True, beam_size=1, word_timestamps=True,
+                                         condition_on_previous_text=False)
+    lines, words = [], []
+    for seg in segments:  # generator: decoding happens while iterating
+        lines.append(seg.text.strip())
+        for w in seg.words or []:
+            words.append({"text": w.word.strip(), "start": round(w.start, 2), "end": round(w.end, 2),
+                          "conf": round(w.probability, 3)})
+    return {"text": "\n".join(line for line in lines if line), "language": info.language,
+            "duration": round(info.duration, 1), "words": words}

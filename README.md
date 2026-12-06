@@ -16,6 +16,8 @@ score, and lets you **ask questions across all documents with cited answers (RAG
 | Case intelligence (cross-document checks + timeline) | Live pipeline progress |
 |---|---|
 | ![Case intelligence](docs/screenshots/case_intelligence.png) | ![Live](docs/screenshots/live_progress.png) |
+| **Image insights: explanation, forensics, protected copy** | **Tamper map: the edited date of birth is boxed** |
+| ![Image insights](docs/screenshots/image_insights.png) | ![Tamper map](docs/screenshots/tamper_map.png) |
 
 ## Features
 
@@ -23,7 +25,7 @@ score, and lets you **ask questions across all documents with cited answers (RAG
 |---|---|
 | **Multi-format ingestion** | PDF (text layer first, OCR fallback for scans), PNG/JPG/TIFF scans, DOCX (paragraphs + tables), TXT, audio (Whisper) |
 | **OCR pipeline** | OpenCV upscaling, non-local-means denoising, automatic **deskew**, adaptive thresholding, then Tesseract 5 LSTM with per-word confidence and bounding boxes |
-| **Document classification** | TF-IDF (word 1-2-grams + char 3-5-grams) -> Logistic Regression over 9 document types, with top-3 probabilities |
+| **Document classification** | TF-IDF (word 1-2-grams + char 3-5-grams) -> Logistic Regression over 10 document types (including statements / case notes), with top-3 probabilities |
 | **Field extraction** | Schema per document type (invoice, receipt, contract, bank statement, medical, ID, legal/FIR, resume, insurance) with date/money normalisation and per-field confidence; optional **LayoutLMv3** (FUNSD fine-tune) key-value pairing from text + 2-D layout + image |
 | **NER & PII** | Email, phone, PAN, GSTIN, Aadhaar (**Verhoeff** check digit), card numbers (**Luhn**), IFSC, bank accounts, passport, dates, money; one-click **redacted copy** |
 | **Compliance engine** | Required fields, **GSTIN checksum**, invoice arithmetic (subtotal + tax = total), future/expired dates, contract clauses (termination, governing law, confidentiality, signature), PII exposure, OCR quality -> PASS / WARN / FAIL + weighted **risk score** |
@@ -40,6 +42,11 @@ score, and lets you **ask questions across all documents with cited answers (RAG
 | **Indian languages** | Hindi and Gujarati OCR, picked automatically when English OCR confidence is low; Hindi field labels (शिकायतकर्ता, आरोपी, मरीज) |
 | **Integrations** | Personal API keys (stored hashed) for scripts / n8n / ERPs, and HMAC-SHA256-signed webhooks on `document.processed` / `document.failed`, with SSRF protection (HTTPS only, public IPs only, DNS pinned, no redirects) |
 | **Mobile capture** | "Scan with camera" on phones uploads straight from the rear camera |
+| **Voice to text** | **Live dictation** in the browser (Web Speech API; English, Hindi, Gujarati) with words appearing as you speak, saved as a case note that runs through the full pipeline; or **record a statement** that is transcribed on the server by **Whisper** (faster-whisper, int8) with word-level timestamps and a clickable transcript |
+| **Image explanation** | Plain-English description of every photo or scan: what it is, camera, capture time, GPS location (map link), faces, personal data found, sharpness; **Claude vision** adds an object-level description when an API key is set |
+| **Image forensics** | Editing-software trace in metadata and **JPEG-ghost double-compression analysis** that localises areas pasted in after the photo was taken (shown as a tamper heatmap and a FAIL rule) |
+| **Image & audio protection** | One-click **protected copy**: personal data in the image blacked out using OCR word boxes, faces blurred (YuNet), tiled watermark with the downloader and date, all EXIF/GPS stripped; for audio, spoken phone / Aadhaar / account numbers are **bleeped** using Whisper word timestamps |
+| **Evidence integrity** | Every file is **encrypted at rest (AES-256-GCM)**; "Verify" re-hashes the stored file against the SHA-256 taken at upload (chain of custody), and any change to the encrypted file fails authentication |
 
 ## Security
 
@@ -49,6 +56,8 @@ The original project trusted a `user_id` sent by the browser, so any user could 
 - **Object-level authorisation** on every case/document/search query (other users' ids return 404 - no IDOR); admin role for user management and audit log
 - **Rate limiting** (SlowAPI) on login/register, uploads and AI endpoints; constant-time login to avoid user enumeration
 - **Upload hardening**: extension allow-list, **magic-byte sniffing** (a renamed `.exe` is rejected), size limit, random server-side filenames (no path traversal), SHA-256 de-duplication
+- **Encryption at rest**: AES-256-GCM per file (key from `FILE_ENCRYPTION_KEY`, or derived from `SECRET_KEY` with HKDF); files are decrypted only in memory or in a private temp file that is deleted right after processing
+- **Media privacy**: protected image/audio copies (PII masked or bleeped, faces blurred, watermark, metadata stripped); downloads are audited
 - **Security headers**: CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS in production; strict CORS allow-list
 - Pydantic validation on every input, **audit log** of every login, upload, review, export and question (with IP)
 - Production refuses to start with the default `SECRET_KEY`; Docker image runs as a non-root user
@@ -123,7 +132,9 @@ Optional AI upgrades:
 ## Tests and evaluation
 
 ```bash
-cd backend && pytest -q             # 27 tests: auth, IDOR, upload spoofing, OCR, SSE stream, case intelligence, duplicates, SSRF guard, API keys
+cd backend && pytest -q             # 33 tests: auth, IDOR, upload spoofing, OCR, SSE, case intelligence, duplicates, SSRF guard, API keys, encryption, tamper detection, protected copies
+RUN_WHISPER=1 pytest -q -k whisper  # real Whisper transcription + audio redaction (needs espeak-ng; runs in CI)
+python ../scripts/smoke_test.py http://localhost:8000   # post-deploy check (CI runs it on the Docker image with 512 MB RAM)
 python ../scripts/evaluate.py      # end-to-end run on the labelled sample set
 ```
 
@@ -136,7 +147,9 @@ not a general accuracy claim.
 
 The repo includes a `Dockerfile` (multi-stage: builds the React app, then a slim Python + Tesseract image)
 and a `render.yaml` blueprint for a one-click deploy on Render's free tier (the live demo runs there; the first request after idle takes ~50 s to wake up). The free tier has an ephemeral
-disk, so the demo workspace is re-seeded on every restart.
+disk, so the demo workspace is re-seeded on every restart. The image bundles Whisper tiny and the YuNet face
+detector, so nothing is downloaded at runtime; on the 512 MB plan Whisper is loaded per recording
+(`WHISPER_KEEP_LOADED=false`).
 
 ## Credits
 

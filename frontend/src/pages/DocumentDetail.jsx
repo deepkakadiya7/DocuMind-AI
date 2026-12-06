@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, Cpu, Download, Eye, EyeOff, RefreshCw, Save, T
 import { api, download, fmtDate, pct } from "../lib/api";
 import { STEP_LABELS, useLive } from "../lib/live";
 import { Badge, ComplianceBadge, ErrorNote, RiskBar, Spinner, StatusBadge, TYPE_LABELS } from "../components/ui";
+import MediaPanel, { VerifyButton } from "../components/MediaPanel";
 
 const TABS = ["Fields", "Line items", "Compliance", "Entities & PII", "Summary", "Raw text", "Pipeline"];
 const SEVERITY = { high: "red", medium: "amber", low: "slate" };
@@ -30,7 +31,7 @@ function Highlighted({ text, entities, redact }) {
 export default function DocumentDetail() {
   const { id } = useParams();
   const [doc, setDoc] = useState(null);
-  const [tab, setTab] = useState("Fields");
+  const [tab, setTab] = useState(null);
   const [edits, setEdits] = useState({});
   const [redact, setRedact] = useState(true);
   const [error, setError] = useState(null);
@@ -66,6 +67,9 @@ export default function DocumentDetail() {
 
   const issues = useMemo(() => (doc?.compliance || []).filter((r) => r.status !== "PASS"), [doc]);
   if (!doc) return error ? <ErrorNote error={error} /> : <Spinner />;
+  const mediaTab = doc.media?.kind === "image" ? "Image insights" : doc.media?.kind === "audio" ? "Audio & transcript" : null;
+  const tabs = mediaTab ? [mediaTab, ...TABS] : TABS;
+  const activeTab = tabs.includes(tab) ? tab : tabs[0];
   const busy = ["queued", "processing"].includes(doc.status);
   const timings = Object.entries(doc.step_timings || {}).filter(([k]) => k !== "total");
   const maxT = Math.max(1, ...timings.map(([, v]) => v));
@@ -87,6 +91,7 @@ export default function DocumentDetail() {
         </div>
         <div className="flex items-center gap-2">
           <div className="card px-4 py-2 text-center"><div className="text-[11px] uppercase text-slate-500">Risk score</div><RiskBar score={doc.risk_score} /></div>
+          <VerifyButton id={id} />
           <button className="btn-ghost" onClick={() => download(`/documents/${id}/file`, doc.filename)}><Download size={14} />Original</button>
           <button className="btn-ghost" onClick={reprocess} disabled={busy}><RefreshCw size={14} className={busy ? "animate-spin" : ""} />Re-run</button>
           <button className="btn-ghost text-rose-300" onClick={remove}><Trash2 size={14} /></button>
@@ -102,15 +107,17 @@ export default function DocumentDetail() {
       ) : (
         <>
           <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-white/5 p-1">
-            {TABS.map((t) => (
-              <button key={t} onClick={() => setTab(t)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${tab === t ? "bg-indigo-500/20 text-white" : "text-slate-400 hover:text-slate-200"}`}>
+            {tabs.map((t) => (
+              <button key={t} onClick={() => setTab(t)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${activeTab === t ? "bg-indigo-500/20 text-white" : "text-slate-400 hover:text-slate-200"}`}>
                 {t}{t === "Compliance" && issues.length > 0 && <span className="ml-1 rounded-full bg-amber-400/20 px-1.5 text-xs text-amber-300">{issues.length}</span>}
                 {t === "Entities & PII" && doc.pii.length > 0 && <span className="ml-1 rounded-full bg-rose-400/20 px-1.5 text-xs text-rose-300">{doc.pii.length}</span>}
               </button>
             ))}
           </div>
 
-          {tab === "Fields" && (
+          {activeTab === mediaTab && <MediaPanel doc={doc} />}
+
+          {activeTab === "Fields" && (
             <div className="card overflow-hidden">
               <div className="flex items-center justify-between border-b border-white/10 p-4">
                 <div className="text-sm text-slate-400">Edit any value to correct the AI. Corrections are audited and compliance is re-checked.</div>
@@ -133,7 +140,7 @@ export default function DocumentDetail() {
             </div>
           )}
 
-          {tab === "Line items" && (
+          {activeTab === "Line items" && (
             doc.line_items?.length ? (
               <div className="card overflow-hidden">
                 <table className="w-full text-sm">
@@ -150,7 +157,7 @@ export default function DocumentDetail() {
             ) : <div className="card p-6 text-sm text-slate-400">No line-item table detected. Tables are extracted from invoices and receipts.</div>
           )}
 
-          {tab === "Compliance" && (
+          {activeTab === "Compliance" && (
             <div className="card divide-y divide-white/5">
               {doc.compliance.map((r) => (
                 <div key={r.id + r.message} className="flex items-center justify-between gap-3 p-4">
@@ -161,7 +168,7 @@ export default function DocumentDetail() {
             </div>
           )}
 
-          {tab === "Entities & PII" && (
+          {activeTab === "Entities & PII" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 <button className="btn-ghost" onClick={() => setRedact(!redact)}>{redact ? <EyeOff size={14} /> : <Eye size={14} />}{redact ? "PII masked" : "PII visible"}</button>
@@ -173,16 +180,16 @@ export default function DocumentDetail() {
             </div>
           )}
 
-          {tab === "Summary" && (
+          {activeTab === "Summary" && (
             <div className="card space-y-4 p-6">
               <p className="leading-relaxed text-slate-200">{doc.summary || "No summary"}</p>
               {doc.key_points?.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-slate-400">{doc.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>}
             </div>
           )}
 
-          {tab === "Raw text" && <pre className="card max-h-[65vh] overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-6 text-slate-300">{doc.text || "(empty)"}</pre>}
+          {activeTab === "Raw text" && <pre className="card max-h-[65vh] overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-6 text-slate-300">{doc.text || "(empty)"}</pre>}
 
-          {tab === "Pipeline" && (
+          {activeTab === "Pipeline" && (
             <div className="card space-y-3 p-6">
               <div className="flex items-center gap-2 text-sm text-slate-300"><Cpu size={15} /> Engine: <span className="text-white">{doc.ai_engine}</span></div>
               <div className="text-xs text-slate-500">Processed {doc.processed_at ? fmtDate(doc.processed_at) : "-"} · {doc.page_count} page(s) · total {doc.step_timings?.total} ms · SHA-256 {doc.sha256.slice(0, 16)}…</div>

@@ -14,5 +14,7 @@ services:
         value: "true"
       - key: CORS_ORIGINS
         value: https://documind-ai-s2cf.onrender.com
+      - key: WHISPER_KEEP_LOADED   # free plan has 512 MB: load Whisper per recording
+        value: "false"
       - key: ANTHROPIC_API_KEY
         sync: false

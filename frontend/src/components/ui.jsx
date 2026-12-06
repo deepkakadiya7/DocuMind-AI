@@ -84,5 +84,5 @@ export function PageHeader({ title, subtitle, children }) {
 export const TYPE_LABELS = {
   invoice: "Invoice", receipt: "Receipt", contract: "Contract", bank_statement: "Bank Statement",
   medical_report: "Medical Report", identity_document: "ID Document", legal_notice: "Legal / Police",
-  resume: "Resume", insurance_claim: "Insurance Claim", other: "Other",
+  resume: "Resume", insurance_claim: "Insurance Claim", statement: "Statement / Note", other: "Other",
 };

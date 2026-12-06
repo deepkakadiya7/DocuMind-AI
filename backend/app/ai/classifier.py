@@ -65,6 +65,12 @@ DOC_TYPES: dict[str, dict] = {
                     "sum insured", "premium", "deductible", "surveyor", "cashless", "tpa",
                     "nature of claim", "policy holder", "claim amount"],
     },
+    "statement": {
+        "label": "Statement / Case Note",
+        "phrases": ["statement of", "i was", "he told me", "she said", "called at", "voice note", "spoke to",
+                    "according to the caller", "my phone", "i saw", "interview", "follow up call",
+                    "recorded statement", "says that", "case note", "met the", "will share", "informed us"],
+    },
 }
 
 FILLER = ("the of and to in for on with by at from as is this that be are was date name amount "

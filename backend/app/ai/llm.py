@@ -22,7 +22,7 @@ def _client():
     return anthropic.Anthropic(api_key=get_settings().anthropic_api_key, max_retries=2, timeout=90.0)
 
 
-def _call(system: str, user: str, schema: dict, max_tokens: int = 4000) -> dict | None:
+def _call(system: str, user: str | list, schema: dict, max_tokens: int = 4000) -> dict | None:
     settings = get_settings()
     if not settings.llm_enabled:
         return None
@@ -109,3 +109,43 @@ def answer(question: str, passages: list[dict]) -> dict | None:
         "Cite the passage numbers you used. If the passages do not contain the answer, set answerable to false."
     )
     return _call(system, f"<passages>\n{context}\n</passages>\n\nQuestion: {question}", ANSWER_SCHEMA, 2000)
+
+
+VISION_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["description", "objects", "concerns"],
+    "properties": {
+        "description": {"type": "string"},
+        "objects": {"type": "array", "items": {"type": "string"}},
+        "concerns": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
+
+def describe_image(data: bytes, suffix: str) -> dict | None:
+    """Claude vision: plain-English explanation of an evidence photo or scanned page."""
+    import base64
+
+    import cv2
+    import numpy as np
+
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    h, w = img.shape[:2]
+    scale = min(1.0, 1568 / max(h, w))
+    if scale < 1.0:
+        img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    if not ok:
+        return None
+    system = ("You explain images uploaded to a case-management system (evidence photos, ID proofs, scanned pages) "
+              "for an investigator. Be factual, describe only what is visible, and do not identify people by name.")
+    content = [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                     "data": base64.b64encode(buf.tobytes()).decode()}},
+        {"type": "text", "text": "Describe this image in 2-3 sentences, list the main objects, and list anything "
+                                 "an investigator should double-check (damage, signs of editing, missing details)."},
+    ]
+    return _call(system, content, VISION_SCHEMA, 1500)

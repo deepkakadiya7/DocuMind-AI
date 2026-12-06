@@ -96,6 +96,8 @@ class DocumentOut(DocumentBrief):
     pii: list
     compliance: list
     line_items: list
+    media: dict | None = None
+    language: str | None = None
     step_timings: dict
     ai_engine: str | None
     processed_at: datetime | None
@@ -110,6 +112,12 @@ class FieldEdit(BaseModel):
 class ReviewIn(BaseModel):
     fields: list[FieldEdit] = Field(max_length=60)
     reviewed: bool = True
+
+
+class NoteIn(BaseModel):
+    case_id: int
+    title: str = Field(default="", max_length=120)
+    text: str = Field(min_length=3, max_length=50_000)
 
 
 class AskIn(BaseModel):

@@ -80,6 +80,13 @@ SCHEMAS: dict[str, dict[str, dict]] = {
         "phone": {"label": "Phone", "entity": "PHONE"},
         "links": {"label": "Profiles", "entity": "URL"},
     },
+    "statement": {
+        "speaker": {"label": "Speaker / Complainant", "patterns": [
+            r"statement\s*(?:of|from|by)\s+(?-i:([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}))",
+            r"(?:complainant|caller|speaker|witness)\s*(?:name)?\s*[:\-]?\s*(?-i:([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}))"]},
+        "date": {"label": "Date mentioned", "patterns": [r"(?:on|dated?)\s*[:\-]?\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})"], "type": "date"},
+        "phone": {"label": "Phone", "entity": "PHONE"},
+    },
     "insurance_claim": {
         "policy_number": {"label": "Policy Number", "patterns": [r"policy\s*(?:no|number)\.?\s*[:#\-]?\s*([A-Z0-9/\-]{4,})"], "required": True},
         "claim_number": {"label": "Claim Number", "patterns": [r"claim\s*(?:no|number|id)\.?\s*[:#\-]?\s*([A-Z0-9/\-]{4,})"]},

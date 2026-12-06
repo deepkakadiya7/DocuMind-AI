@@ -69,5 +69,5 @@ export function useLiveStatus() {
 export const STEP_LABELS = {
   extract_text: "Reading / OCR", classify: "Classifying", entities: "Finding entities & PII", fields: "Extracting fields",
   layoutlmv3: "LayoutLMv3", summarize: "Summarising", claude: "Claude refinement", line_items: "Line items",
-  compliance: "Compliance rules", fraud: "Fraud & duplicate check", index: "Indexing for search",
+  compliance: "Compliance rules", media: "Image / audio analysis", fraud: "Fraud & duplicate check", index: "Indexing for search",
 };

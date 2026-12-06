@@ -28,7 +28,9 @@ class ExtractionResult:
     method: str
     pages: int = 1
     ocr_confidence: float | None = None
-    words: list[dict] = field(default_factory=list)  # word + bbox, for LayoutLMv3
+    words: list[dict] = field(default_factory=list)  # word + bbox (images) or word + timestamps (audio)
+    language: str | None = None
+    duration: float | None = None
 
 
 def tesseract_available() -> bool:
@@ -177,8 +179,9 @@ def _extract_audio(path: Path) -> ExtractionResult:
     if not settings.enable_whisper:
         raise RuntimeError("Audio transcription is disabled (set ENABLE_WHISPER=true)")
     from .transcriber import transcribe
-    text, language = transcribe(str(path))
-    return ExtractionResult(text=text, method=f"whisper-{settings.whisper_model}:{language}")
+    out = transcribe(str(path))
+    return ExtractionResult(text=out["text"], method=f"whisper-{Path(settings.whisper_model).name.removeprefix('whisper-')}:{out['language']}",
+                            words=out["words"], language=out["language"], duration=out["duration"])
 
 
 def extract_text(path: Path) -> ExtractionResult:

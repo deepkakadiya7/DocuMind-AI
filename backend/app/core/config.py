@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     enable_layoutlm: bool = False
     enable_whisper: bool = False
     whisper_model: str = "base"
+    whisper_cache: str = ""
+    whisper_keep_loaded: bool = True  # directory with pre-downloaded Whisper weights (Docker image)
+    face_model: str = str(BASE_DIR / "models" / "face_detection_yunet_2023mar.onnx")
+    file_encryption_key: str = ""  # optional; derived from SECRET_KEY when empty
 
     rate_limit_default: str = "120/minute"
     rate_limit_auth: str = "10/minute"

@@ -10,10 +10,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements*.txt }
-      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-hin tesseract-ocr-guj
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-hin tesseract-ocr-guj espeak-ng
       - run: pip install -r requirements-dev.txt
       - run: ruff check app tests
       - run: pytest -q
+      - name: Whisper speech-to-text + audio redaction (real model, synthetic voice)
+        run: RUN_WHISPER=1 pytest -q tests/test_media.py -k whisper
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
@@ -29,3 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t documind-ai .
+      - name: Smoke test with Render free-plan limits (512 MB RAM)
+        run: |
+          docker run -d --name dm --memory 512m -p 8000:8000 -e SECRET_KEY=ci-secret -e ENVIRONMENT=production \
+            -e WHISPER_KEEP_LOADED=false documind-ai
+          python3 scripts/smoke_test.py http://127.0.0.1:8000 || (docker logs dm; exit 1)
+          docker stats --no-stream dm

@@ -4,12 +4,13 @@ import { useDropzone } from "react-dropzone";
 import { ArrowLeft, Camera, Download, FileText, Trash2, UploadCloud } from "lucide-react";
 import { STEP_LABELS, useLive } from "../lib/live";
 import CaseIntelligence from "../components/CaseIntelligence";
+import VoiceCapture from "../components/VoiceCapture";
 import { api, download, fmtBytes, fmtDate, pct } from "../lib/api";
 import { Badge, ComplianceBadge, Empty, ErrorNote, PageHeader, RiskBar, Spinner, StatusBadge, TYPE_LABELS } from "../components/ui";
 
 const ACCEPT = { "application/pdf": [".pdf"], "image/*": [".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"],
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"], "text/plain": [".txt", ".md"],
-  "audio/*": [".mp3", ".wav", ".m4a"] };
+  "audio/*": [".mp3", ".wav", ".m4a", ".ogg", ".webm", ".flac"] };
 
 export default function CaseDetail() {
   const { id } = useParams();
@@ -73,12 +74,13 @@ export default function CaseDetail() {
         <input {...getInputProps()} />
         <UploadCloud className={uploading ? "animate-bounce text-indigo-300" : "text-indigo-300"} size={32} />
         <div className="font-medium text-white">{uploading ? "Uploading…" : "Drop documents here or click to browse"}</div>
-        <div className="text-xs text-slate-400">PDF, scanned images (English, Hindi, Gujarati), DOCX, TXT, audio · up to 10 files · 15 MB each · live progress</div>
+        <div className="text-xs text-slate-400">PDF, scanned images (English, Hindi, Gujarati), DOCX, TXT, audio (MP3, WAV, M4A, OGG) · up to 10 files · 15 MB each · live progress</div>
         <label onClick={(e) => e.stopPropagation()} className="btn-ghost mt-2 cursor-pointer text-xs md:hidden">
           <Camera size={14} /> Scan with camera
           <input type="file" accept="image/*" capture="environment" className="hidden" onChange={onCamera} />
         </label>
       </div>
+      <VoiceCapture caseId={id} onSaved={load} />
       <div className="mb-4 flex gap-1 rounded-xl bg-white/5 p-1">
         {[["documents", `Documents (${docs?.length ?? 0})`], ["intel", "Case intelligence"]].map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-sm ${tab === k ? "bg-indigo-500/20 text-white" : "text-slate-400 hover:text-slate-200"}`}>{label}</button>

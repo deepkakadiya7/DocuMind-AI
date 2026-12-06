@@ -64,6 +64,7 @@ class Document(Base):
     entities: Mapped[list] = mapped_column(JSON, default=list)
     pii: Mapped[list] = mapped_column(JSON, default=list)
     line_items: Mapped[list] = mapped_column(JSON, default=list)
+    media: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # image/audio analysis
     compliance_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     compliance: Mapped[list] = mapped_column(JSON, default=list)
     risk_score: Mapped[float | None] = mapped_column(Float, nullable=True)

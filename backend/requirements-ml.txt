@@ -1,5 +1,4 @@
-# Heavy optional models (need ~2-4 GB RAM). Enable with ENABLE_LAYOUTLM / ENABLE_WHISPER.
+# Heavy optional model (needs ~2-4 GB RAM). Enable with ENABLE_LAYOUTLM.
 -r requirements.txt
 torch>=2.5
 transformers>=4.46
-faster-whisper>=1.1

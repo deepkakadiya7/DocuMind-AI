@@ -1,7 +1,6 @@
 """Seeds the shared demo workspace with sample documents (idempotent)."""
 import hashlib
 import logging
-import shutil
 import uuid
 from pathlib import Path
 
@@ -10,7 +9,7 @@ from .core.config import get_settings
 from .core.security import hash_password
 from .db import SessionLocal
 from .models import Case, Document, User
-from .services.storage import ALLOWED
+from .services.storage import ALLOWED, write_file
 
 log = logging.getLogger("documind.seed")
 SAMPLES = Path(__file__).resolve().parents[2] / "samples"
@@ -22,8 +21,8 @@ CASES = [
      ["service_agreement.docx", "nda_scan.png"]),
     ("Insurance claim #CLM-88231", "Hospital claim with supporting medical and police documents.", "high",
      ["medical_report.pdf", "insurance_claim.txt", "fir_report.txt"]),
-    ("Mobile theft complaint (Hindi FIR)", "Scanned Hindi-language FIR for a stolen phone.", "low",
-     ["hindi_fir_scan.png"]),
+    ("Mobile theft complaint (Hindi FIR)", "Hindi FIR scan, the complainant's ID photo and a recorded voice statement.", "low",
+     ["hindi_fir_scan.png", "id_proof_photo.jpg", "victim_statement.ogg"]),
 ]
 
 
@@ -45,12 +44,12 @@ def seed_demo() -> None:
             db.commit()
             for name in files:
                 src = SAMPLES / name
-                if not src.is_file():
+                if not src.is_file() or (src.suffix == ".ogg" and not settings.enable_whisper):
                     continue
                 ext = src.suffix.lower()
                 stored = f"{uuid.uuid4().hex}{ext}"
-                shutil.copy(src, settings.storage_dir / stored)
                 data = src.read_bytes()
+                write_file(stored, data)
                 doc = Document(case_id=case.id, owner_id=user.id, filename=name, stored_name=stored,
                                mime_type=ALLOWED[ext], size_bytes=len(data),
                                sha256=hashlib.sha256(data).hexdigest())

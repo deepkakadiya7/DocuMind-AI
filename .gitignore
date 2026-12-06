@@ -8,3 +8,4 @@ frontend/dist/
 backend/data/
 .env
 *.db
+backend/models/

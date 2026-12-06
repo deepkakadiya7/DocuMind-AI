@@ -19,7 +19,7 @@ from pathlib import Path
 from ..core.config import get_settings
 from ..db import SessionLocal
 from ..models import Chunk, Document
-from ..services import events, webhooks
+from ..services import events, storage, webhooks
 from . import classifier, compliance, entities as ner, fields as field_extractor, fraud, line_items, llm, search, summarizer
 from .text_extraction import extract_text
 
@@ -46,7 +46,7 @@ class _Timer:
 
 
 def analyze_text(text: str, ocr_confidence: float | None = None, words=None, image_path: Path | None = None,
-                 on_step=None) -> dict:
+                 on_step=None, prefer: str | None = None) -> dict:
     """Pure function: run every AI stage on already-extracted text. `on_step(name)` reports progress."""
     settings = get_settings()
     t = _Timer(on_step)
@@ -54,6 +54,9 @@ def analyze_text(text: str, ocr_confidence: float | None = None, words=None, ima
 
     with t("classify"):
         cls = classifier.classify(text)
+        # Dictated notes and voice recordings are statements unless the text clearly says otherwise.
+        if prefer and cls["type"] != prefer and cls["confidence"] < 0.7:
+            cls = {**cls, "type": prefer, "label": classifier.DOC_TYPES[prefer]["label"]}
     with t("entities"):
         ents = ner.extract_entities(text)
     doc_type = cls["type"]
@@ -109,12 +112,38 @@ def analyze_text(text: str, ocr_confidence: float | None = None, words=None, ima
     }
 
 
-STEPS = ["extract_text", "classify", "entities", "fields", "summarize", "line_items", "compliance", "fraud", "index"]
+STEPS = ["extract_text", "classify", "entities", "fields", "summarize", "line_items", "compliance", "media", "fraud",
+         "index"]
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
+
+
+def media_analysis(path: Path, extracted, result: dict) -> dict | None:
+    """Image explanation / forensics or audio PII spans. Never fails the pipeline."""
+    from . import media
+    suffix = path.suffix.lower()
+    try:
+        if suffix in IMAGE_SUFFIXES:
+            data = path.read_bytes()
+            info = media.analyze_image(data, extracted.words, result["pii"], extracted.text, result["doc_type"])
+            if get_settings().llm_enabled:
+                vision = llm.describe_image(data, suffix)
+                if vision:
+                    info["explanation"] = vision["description"] + " " + info["explanation"]
+                    info["objects"] = vision.get("objects", [])
+                    info["engine"] = get_settings().llm_model
+            return info
+        if extracted.method.startswith("whisper"):
+            info = media.analyze_audio(extracted.words, result["pii"], extracted.language, extracted.duration)
+            info["words"] = extracted.words
+            return info
+    except Exception as exc:
+        log.warning("Media analysis skipped: %s", exc)
+    return None
 
 
 def process_document(document_id: int) -> None:
     """Background job: runs the full pipeline, persists results and streams progress live."""
-    settings = get_settings()
     db = SessionLocal()
     owner_id = None
     try:
@@ -131,16 +160,22 @@ def process_document(document_id: int) -> None:
         doc.status = "processing"
         db.commit()
         started = time.perf_counter()
-        path = settings.storage_dir / doc.stored_name
+        with storage.plaintext_copy(doc.stored_name) as path:  # files are encrypted at rest
+            step("extract_text")
+            t0 = time.perf_counter()
+            extracted = extract_text(path)
+            extract_ms = round((time.perf_counter() - t0) * 1000, 1)
+            text = extracted.text.strip()
 
-        step("extract_text")
-        t0 = time.perf_counter()
-        extracted = extract_text(path)
-        extract_ms = round((time.perf_counter() - t0) * 1000, 1)
-        text = extracted.text.strip()
-
-        result = analyze_text(text, extracted.ocr_confidence, extracted.words,
-                              path if path.suffix.lower() in {".png", ".jpg", ".jpeg"} else None, on_step=step)
+            result = analyze_text(text, extracted.ocr_confidence, extracted.words,
+                                  path if path.suffix.lower() in {".png", ".jpg", ".jpeg"} else None, on_step=step,
+                                  prefer="statement" if doc.stored_name.startswith("note_")
+                                  or extracted.method.startswith("whisper") else None)
+            step("media")
+            tm = time.perf_counter()
+            doc.media = media_analysis(path, extracted, result)
+            media_ms = round((time.perf_counter() - tm) * 1000, 1)
+        doc.language = extracted.language
 
         doc.text = text
         doc.extraction_method = extracted.method
@@ -160,7 +195,7 @@ def process_document(document_id: int) -> None:
         t1 = time.perf_counter()
         others = (db.query(Document).filter(Document.owner_id == doc.owner_id, Document.id != doc.id,
                                             Document.status == "done").order_by(Document.id.desc()).limit(500).all())
-        fraud_rules = fraud.check(doc, others)
+        fraud_rules = fraud.check(doc, others) + ((doc.media or {}).get("flags") or [])
         doc.compliance_status, doc.compliance, doc.risk_score = compliance.summarize(result["compliance"] + fraud_rules)
         fraud_ms = round((time.perf_counter() - t1) * 1000, 1)
 
@@ -169,7 +204,7 @@ def process_document(document_id: int) -> None:
         for i, piece in enumerate(search.chunk_text(text)):
             db.add(Chunk(document_id=doc.id, owner_id=doc.owner_id, idx=i, text=piece))
 
-        doc.step_timings = {"extract_text": extract_ms, **result["timings"], "fraud": fraud_ms,
+        doc.step_timings = {"extract_text": extract_ms, **result["timings"], "media": media_ms, "fraud": fraud_ms,
                             "total": round((time.perf_counter() - started) * 1000, 1)}
         doc.status = "done"
         doc.error = None

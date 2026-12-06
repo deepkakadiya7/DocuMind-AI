@@ -77,6 +77,15 @@ for r in (auth.router, cases.router, documents.router, search.router, analytics.
     app.include_router(r)
 
 
+def _add_missing_columns():
+    """Tiny forward-only migration for columns added after the first release."""
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("documents")}
+    if "media" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE documents ADD COLUMN media JSON"))
+
+
 @app.on_event("startup")
 async def bind_event_loop():
     import asyncio
@@ -84,9 +93,19 @@ async def bind_event_loop():
     event_bus.bind_loop(asyncio.get_running_loop())
 
 
+def _add_missing_columns():
+    """Tiny forward-only migration for columns added after the first release."""
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("documents")}
+    if "media" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE documents ADD COLUMN media JSON"))
+
+
 @app.on_event("startup")
 def startup():
     Base.metadata.create_all(bind=engine)
+    _add_missing_columns()
     from .ai.classifier import _model
     _model()  # train / warm the classifier once
     if settings.demo_mode:

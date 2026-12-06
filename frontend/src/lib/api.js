@@ -45,6 +45,12 @@ export async function download(path, filename) {
   URL.revokeObjectURL(url);
 }
 
+// Authenticated file -> object URL (for <img>/<audio>; the JWT never goes in a URL).
+export async function blobUrl(path) {
+  const res = await api(path, { raw: true });
+  return URL.createObjectURL(await res.blob());
+}
+
 export const fmtBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 export const fmtDate = (d) => new Date(d).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 export const pct = (x) => (x == null ? "-" : `${Math.round(x * 100)}%`);
