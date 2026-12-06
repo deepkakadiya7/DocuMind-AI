@@ -1,0 +1,21 @@
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      ENVIRONMENT: production
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in your shell or .env}
+      DATABASE_URL: postgresql+psycopg://documind:documind@db:5432/documind
+      CORS_ORIGINS: http://localhost:8000
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes: ["uploads:/app/backend/data"]
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: documind, POSTGRES_PASSWORD: documind, POSTGRES_DB: documind }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U documind"], interval: 5s, retries: 10 }
+volumes:
+  uploads:
+  pgdata:

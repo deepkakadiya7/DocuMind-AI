@@ -1,0 +1,11 @@
+INVOICE
+Invoice No: BLX/2026/877
+Invoice Date: 02/12/2026
+Vendor: BlueLine Couriers
+Bill To: Northwind Logistics LLP
+GSTIN: 24AAACB1234C1Z9
+Subtotal: 18,400.00
+GST (18%): 3,312.00
+Total Amount: 22,712.00
+Delivery charges for November shipments. Payment due within 15 days.
+Contact: billing@blueline.example

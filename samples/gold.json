@@ -1,0 +1,10 @@
+{
+  "invoice_acme.pdf": {"type": "invoice", "fields": {"invoice_number": "INV-2026-0142", "invoice_date": "14/11/2026", "gstin": "27AAPFU0939F1ZV", "subtotal": "50,000.00", "tax": "9,000.00", "total": "59,000.00"}, "compliance": "WARN"},
+  "invoice_mismatch.txt": {"type": "invoice", "fields": {"invoice_number": "BLX/2026/877", "vendor": "BlueLine Couriers", "total": "22,712.00"}, "compliance": "FAIL"},
+  "receipt_scan.png": {"type": "receipt", "fields": {"date": "21/11/2026", "transaction_id": "CM-55821", "payment_method": "UPI", "total": "3,520.00"}},
+  "service_agreement.docx": {"type": "contract", "fields": {"title": "MASTER SERVICE AGREEMENT", "effective_date": "01/10/2026", "party_a": "Northwind Logistics LLP", "party_b": "Acme Analytics Pvt Ltd", "term": "24 months", "governing_law": "India"}, "compliance": "PASS"},
+  "nda_scan.png": {"type": "contract", "fields": {"title": "MUTUAL NON-DISCLOSURE AGREEMENT", "effective_date": "05/11/2026", "party_a": "Northwind Logistics LLP", "party_b": "Orbit Realty Ltd", "term": "36 months"}},
+  "medical_report.pdf": {"type": "medical_report", "fields": {"patient_name": "Ravi Kumar Patel", "age": "46", "diagnosis": "Acute coronary syndrome, treated with angioplasty"}},
+  "insurance_claim.txt": {"type": "insurance_claim", "fields": {"policy_number": "HLT/2026/004417", "claim_number": "CLM-88231", "insured": "Ravi Kumar Patel", "claim_amount": "3,42,500.00", "sum_insured": "5,00,000.00"}},
+  "fir_report.txt": {"type": "legal_notice", "fields": {"case_number": "0412/2026", "date": "02/11/2026", "complainant": "Suresh Rao", "sections": "279, 337 IPC"}, "compliance": "PASS"}
+}

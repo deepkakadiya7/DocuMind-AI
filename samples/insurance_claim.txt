@@ -1,0 +1,13 @@
+HEALTH INSURANCE CLAIM FORM
+Policy Number: HLT/2026/004417
+Claim Number: CLM-88231
+Insured Name: Ravi Kumar Patel
+Policy Holder: Ravi Kumar Patel
+Date of Admission: 03/11/2026
+Hospital: Sunrise Multispeciality Hospital (cashless, TPA: MediAssist)
+Nature of claim: Hospitalisation - cardiac procedure
+Sum Insured: 5,00,000.00
+Claim Amount: 3,42,500.00
+PAN: ABCPP1234K
+Aadhaar: 4821 7730 1955
+Email: ravi.patel@mail.example
