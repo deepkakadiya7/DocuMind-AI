@@ -136,3 +136,9 @@ def test_dictated_note_becomes_statement(client, alice):
     assert doc["doc_type"] == "statement"
     assert {f["key"]: f["value"] for f in doc["fields"]}["speaker"] == "Rahul Mehta"
     assert doc["filename"] == "Call with complainant.txt"
+
+
+def test_browser_policies_allow_voice_and_media(client):
+    headers = client.get("/api/health").headers
+    assert "microphone=(self)" in headers["permissions-policy"]  # live dictation + recording
+    assert "media-src 'self' blob:" in headers["content-security-policy"]  # authenticated audio player
