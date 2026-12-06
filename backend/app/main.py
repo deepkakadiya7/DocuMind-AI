@@ -23,7 +23,7 @@ settings = get_settings()
 
 app = FastAPI(
     title="DocuMind AI",
-    version="2.1.0",
+    version="2.2.0",
     description="AI document intelligence: OCR, classification, entity & PII detection, "
                 "field extraction, compliance scoring and RAG Q&A over case documents.",
     docs_url="/api/docs",

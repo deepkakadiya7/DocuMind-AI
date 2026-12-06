@@ -49,3 +49,9 @@ def test_summary_and_search():
     chunks = [{"id": i, "document_id": i, "text": t} for i, t in enumerate(search.chunk_text(text, size=10))]
     hits = search.hybrid_search("terminate notice", chunks)
     assert "terminate" in hits[0]["text"]
+
+
+def test_phone_from_speech_transcript():
+    from app.ai.entities import extract_entities
+    ents = extract_entities("My mobile number is plus 919876543210. Ref 1234 5678 9012.")
+    assert [e["text"] for e in ents if e["label"] == "PHONE"] == ["919876543210"]

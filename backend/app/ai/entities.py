@@ -64,8 +64,12 @@ def extract_entities(text: str) -> list[dict]:
             if label == "CARD_NUMBER" and not _luhn_ok(value):
                 continue
             if label == "PHONE":
-                n = len(re.sub(r"\D", "", value))
-                if n < 10 or n > 13 or (n > 10 and not value.startswith(("+", "0", "("))):
+                digits = re.sub(r"\D", "", value)
+                n = len(digits)
+                # Speech-to-text writes "+91..." as "plus 91...", often with no spaces.
+                spoken_plus = text[max(0, start - 5):start].lower() == "plus "
+                indian_mobile = re.fullmatch(r"91[6-9]\d{9}", digits) is not None
+                if n < 10 or n > 13 or (n > 10 and not (value.startswith(("+", "0", "(")) or spoken_plus or indian_mobile)):
                     continue
             taken.append((start, end))
             found.append({"label": label, "text": value, "start": start, "end": end,

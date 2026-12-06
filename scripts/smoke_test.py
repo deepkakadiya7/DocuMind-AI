@@ -38,6 +38,7 @@ print("faces model:", photo["media"]["faces"], "| explanation:", photo["media"][
 audio = json.loads(call(f"/api/documents/{by_name['victim_statement.ogg']['id']}", token=token)[2])
 print("transcript:", audio["text"][:200])
 assert "phone" in audio["text"].lower(), audio["text"]
+assert audio["media"]["pii_spans"], "spoken phone number was not detected for bleeping"
 status, ctype, body = call(f"/api/documents/{audio['id']}/protected", token=token)
 assert status == 200 and ctype == "audio/wav" and len(body) > 10000
 status, ctype, body = call(f"/api/documents/{photo['id']}/protected", token=token)
