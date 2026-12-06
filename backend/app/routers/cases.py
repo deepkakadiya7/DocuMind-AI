@@ -82,3 +82,11 @@ def case_documents(case_id: int, user: User = Depends(current_user), db: Session
     owned_case(case_id, user, db)
     docs = db.query(Document).filter(Document.case_id == case_id).order_by(Document.created_at.desc()).all()
     return [DocumentBrief.model_validate(d) for d in docs]
+
+
+@router.get("/{case_id}/intelligence")
+def case_intelligence(case_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Cross-document analysis: linked entities, consistency checks and a unified timeline."""
+    from ..ai import case_intel
+    case = owned_case(case_id, user, db)
+    return case_intel.analyze(case.documents)

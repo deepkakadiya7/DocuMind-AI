@@ -1,0 +1,13 @@
+TAX INVOICE (COPY)
+Invoice No: INV-2026-0142
+Invoice Date: 14/11/2026
+Due Date: 14/12/2026
+Vendor: Acme Analytics Pvt Ltd
+Bill To: Northwind Logistics LLP
+GSTIN: 27AAPFU0939F1ZV
+Document AI platform licence          1      40,000.00   40,000.00
+Implementation & training (hours)    20         500.00   10,000.00
+Subtotal: 50,000.00
+GST (18%): 9,000.00
+Total Amount: 59,000.00
+Payment terms net 30.

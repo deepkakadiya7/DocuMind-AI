@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { useLive, useLiveStatus, disconnectLive } from "../lib/live";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { BrainCircuit, FlaskConical, FolderKanban, LayoutDashboard, LogOut, MessagesSquare, Search, Shield, Sparkles } from "lucide-react";
+import { BrainCircuit, CheckCircle2, FlaskConical, FolderKanban, LayoutDashboard, LogOut, MessagesSquare, Plug, Radio, Search, Shield, Sparkles, X, XCircle } from "lucide-react";
 import { api, auth } from "../lib/api";
 
 const NAV = [
@@ -9,6 +10,7 @@ const NAV = [
   { to: "/ask", label: "Ask AI", icon: MessagesSquare },
   { to: "/search", label: "Search", icon: Search },
   { to: "/playground", label: "Playground", icon: FlaskConical },
+  { to: "/integrations", label: "Integrations", icon: Plug },
 ];
 
 export default function Layout() {
@@ -16,6 +18,14 @@ export default function Layout() {
   const user = auth.user;
   const [health, setHealth] = useState(null);
   useEffect(() => { api("/health").then(setHealth).catch(() => {}); }, []);
+  const live = useLiveStatus();
+  const [toasts, setToasts] = useState([]);
+  useLive((event, d) => {
+    if (event !== "document.done" && event !== "document.failed") return;
+    const id = `${d.document_id}-${d.ts}`;
+    setToasts((t) => [...t.slice(-3), { id, event, ...d }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 7000);
+  });
   const nav = user?.role === "admin" ? [...NAV, { to: "/admin", label: "Admin", icon: Shield }] : NAV;
 
   return (
@@ -36,6 +46,9 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className={`mb-2 flex items-center gap-2 px-3 text-[11px] ${live ? "text-emerald-300" : "text-slate-500"}`} title="Real-time updates via server-sent events">
+          <Radio size={12} className={live ? "animate-pulse" : ""} />{live ? "Live updates on" : "Reconnecting…"}
+        </div>
         {health && (
           <div className="mb-3 rounded-xl border border-white/10 bg-white/5 p-3 text-[11px] text-slate-400">
             <div className="mb-1 flex items-center gap-1 font-medium text-slate-300"><Sparkles size={12} /> AI engines</div>
@@ -49,7 +62,7 @@ export default function Layout() {
             <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-indigo-500/30 text-sm font-semibold text-indigo-200">{(user?.name || "U")[0]}</div>
             <div className="truncate text-xs"><div className="truncate text-slate-200">{user?.name}</div><div className="truncate text-slate-500">{user?.role}</div></div>
           </div>
-          <button title="Sign out" className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" onClick={() => { auth.clear(); navigate("/login"); }}><LogOut size={16} /></button>
+          <button title="Sign out" className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" onClick={() => { disconnectLive(); auth.clear(); navigate("/login"); }}><LogOut size={16} /></button>
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -63,6 +76,18 @@ export default function Layout() {
           </div>
         )}
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8"><Outlet /></main>
+        <div className="fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2">
+          {toasts.map((t) => (
+            <div key={t.id} className="card flex items-start gap-3 p-3 text-sm">
+              {t.event === "document.done" ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" /> : <XCircle size={18} className="mt-0.5 shrink-0 text-rose-400" />}
+              <button className="min-w-0 flex-1 text-left" onClick={() => navigate(`/documents/${t.document_id}`)}>
+                <div className="truncate font-medium text-white">{t.filename}</div>
+                <div className="text-xs text-slate-400">{t.event === "document.done" ? `Processed in ${Math.round(t.total_ms)} ms · ${t.compliance_status} · risk ${t.risk_score}` : `Failed: ${t.error}`}</div>
+              </button>
+              <button onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} className="text-slate-500"><X size={14} /></button>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

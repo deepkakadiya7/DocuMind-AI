@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Cpu, Download, Eye, EyeOff, RefreshCw, Save, Trash2 } from "lucide-react";
 import { api, download, fmtDate, pct } from "../lib/api";
+import { STEP_LABELS, useLive } from "../lib/live";
 import { Badge, ComplianceBadge, ErrorNote, RiskBar, Spinner, StatusBadge, TYPE_LABELS } from "../components/ui";
 
-const TABS = ["Fields", "Compliance", "Entities & PII", "Summary", "Raw text", "Pipeline"];
+const TABS = ["Fields", "Line items", "Compliance", "Entities & PII", "Summary", "Raw text", "Pipeline"];
 const SEVERITY = { high: "red", medium: "amber", low: "slate" };
 
 function confTone(c) { return c >= 0.8 ? "green" : c >= 0.5 ? "amber" : "red"; }
@@ -35,11 +36,17 @@ export default function DocumentDetail() {
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  const [step, setStep] = useState(null);
   const load = () => api(`/documents/${id}`).then((d) => { setDoc(d); setEdits({}); }).catch(setError);
+  useLive((event, d) => {
+    if (String(d.document_id) !== String(id)) return;
+    if (event === "document.step") setStep(d);
+    if (event === "document.done" || event === "document.failed") { setStep(null); load(); }
+  });
   useEffect(() => { load(); }, [id]);
   useEffect(() => {
     if (!doc || !["queued", "processing"].includes(doc.status)) return;
-    const t = setInterval(load, 1500);
+    const t = setInterval(load, 6000);
     return () => clearInterval(t);
   }, [doc?.status]);
 
@@ -87,7 +94,12 @@ export default function DocumentDetail() {
       </div>
       <ErrorNote error={error} />
       {doc.status === "failed" && <ErrorNote error={`Processing failed: ${doc.error}`} />}
-      {busy ? <Spinner label="Running OCR, classification and extraction" /> : (
+      {busy ? (
+        <div className="card p-6">
+          <div className="mb-3 text-sm text-slate-300">Live pipeline: <span className="text-indigo-300">{step ? STEP_LABELS[step.step] || step.step : "Queued"}</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-indigo-400 transition-all duration-300" style={{ width: `${Math.max(5, (step?.progress || 0) * 100)}%` }} /></div>
+        </div>
+      ) : (
         <>
           <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-white/5 p-1">
             {TABS.map((t) => (
@@ -119,6 +131,23 @@ export default function DocumentDetail() {
                 </tbody>
               </table>
             </div>
+          )}
+
+          {tab === "Line items" && (
+            doc.line_items?.length ? (
+              <div className="card overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs uppercase tracking-wide text-slate-500"><tr><th className="p-3">Description</th><th className="text-right">Qty</th><th className="text-right">Unit price</th><th className="text-right">Amount</th><th className="pr-3 text-right">Check</th></tr></thead>
+                  <tbody className="divide-y divide-white/5">{doc.line_items.map((r, i) => (
+                    <tr key={i}><td className="p-3 text-slate-200">{r.description}</td><td className="text-right tabular-nums">{r.quantity ?? "-"}</td>
+                      <td className="text-right tabular-nums">{r.unit_price?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? "-"}</td>
+                      <td className="text-right tabular-nums text-white">{r.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                      <td className="pr-3 text-right">{r.row_valid === true ? <Badge tone="green">ok</Badge> : r.row_valid === false ? <Badge tone="red">mismatch</Badge> : <Badge>-</Badge>}</td></tr>))}
+                    <tr className="bg-white/5"><td className="p-3 font-medium text-slate-300" colSpan={3}>Sum of line items</td><td className="text-right font-semibold tabular-nums text-white">{doc.line_items.reduce((a, r) => a + r.amount, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td><td /></tr>
+                  </tbody>
+                </table>
+              </div>
+            ) : <div className="card p-6 text-sm text-slate-400">No line-item table detected. Tables are extracted from invoices and receipts.</div>
           )}
 
           {tab === "Compliance" && (

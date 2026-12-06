@@ -19,7 +19,7 @@ def health():
         db_ok = False
     return {
         "status": "ok" if db_ok else "degraded",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "database": db_ok,
         "capabilities": {
             "ocr": tesseract_available(),

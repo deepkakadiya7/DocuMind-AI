@@ -63,6 +63,7 @@ class Document(Base):
     fields: Mapped[list] = mapped_column(JSON, default=list)
     entities: Mapped[list] = mapped_column(JSON, default=list)
     pii: Mapped[list] = mapped_column(JSON, default=list)
+    line_items: Mapped[list] = mapped_column(JSON, default=list)
     compliance_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     compliance: Mapped[list] = mapped_column(JSON, default=list)
     risk_score: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -97,3 +98,28 @@ class AuditLog(Base):
     detail: Mapped[str] = mapped_column(Text, default="")
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class ApiKey(Base):
+    """Personal API keys for integrations. Only a SHA-256 hash is stored."""
+    __tablename__ = "api_keys"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    prefix: Mapped[str] = mapped_column(String(16))
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Webhook(Base):
+    """Outbound HTTPS callbacks signed with HMAC-SHA256."""
+    __tablename__ = "webhooks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    url: Mapped[str] = mapped_column(String(500))
+    secret: Mapped[str] = mapped_column(String(80))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_status: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    last_delivery_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

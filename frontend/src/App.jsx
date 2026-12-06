@@ -12,6 +12,7 @@ const Ask = lazy(() => import("./pages/Ask"));
 const Search = lazy(() => import("./pages/Search"));
 const Playground = lazy(() => import("./pages/Playground"));
 const Admin = lazy(() => import("./pages/Admin"));
+const Integrations = lazy(() => import("./pages/Integrations"));
 
 function Protected({ children, admin }) {
   if (!auth.token) return <Navigate to="/login" replace />;
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="ask" element={<Ask />} />
         <Route path="search" element={<Search />} />
         <Route path="playground" element={<Playground />} />
+        <Route path="integrations" element={<Integrations />} />
         <Route path="admin" element={<Protected admin><Admin /></Protected>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

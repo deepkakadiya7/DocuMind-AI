@@ -67,15 +67,43 @@ def preprocess(image: np.ndarray) -> np.ndarray:
                                  cv2.THRESH_BINARY, 31, 15)
 
 
-def ocr_image(image: np.ndarray, page: int = 0) -> tuple[str, float | None, list[dict]]:
+_LANGS: list[str] | None = None
+
+
+def _indic_langs() -> str | None:
+    """Hindi / Gujarati traineddata if installed (apt: tesseract-ocr-hin tesseract-ocr-guj)."""
+    global _LANGS
+    if _LANGS is None:
+        import pytesseract
+        try:
+            _LANGS = pytesseract.get_languages(config="")
+        except Exception:
+            _LANGS = []
+    extra = [lang for lang in ("hin", "guj") if lang in _LANGS]
+    return "eng+" + "+".join(extra) if extra else None
+
+
+def _mean_conf(data) -> float:
+    confs = [float(c) for c, w in zip(data["conf"], data["text"]) if w.strip() and float(c) >= 0]
+    return sum(confs) / len(confs) / 100 if confs else 0.0
+
+
+def ocr_image(image: np.ndarray, page: int = 0) -> tuple[str, float | None, list[dict], str]:
     import pytesseract
     from PIL import Image
 
     if not tesseract_available():
         raise RuntimeError("Tesseract OCR is not installed on the server")
     processed = preprocess(image)
-    data = pytesseract.image_to_data(Image.fromarray(processed), config="--oem 1 --psm 3",
-                                     output_type=pytesseract.Output.DICT)
+    pil = Image.fromarray(processed)
+    lang = "eng"
+    data = pytesseract.image_to_data(pil, lang=lang, config="--oem 1 --psm 3", output_type=pytesseract.Output.DICT)
+    # Low English confidence usually means Devanagari / Gujarati script: retry multilingual, keep the better pass.
+    multi = _indic_langs()
+    if multi and _mean_conf(data) < 0.7:
+        alt = pytesseract.image_to_data(pil, lang=multi, config="--oem 1 --psm 3", output_type=pytesseract.Output.DICT)
+        if _mean_conf(alt) > _mean_conf(data):
+            data, lang = alt, multi
     words, confs, lines, current_key, current = [], [], [], None, []
     for i, word in enumerate(data["text"]):
         conf = float(data["conf"][i])
@@ -94,7 +122,7 @@ def ocr_image(image: np.ndarray, page: int = 0) -> tuple[str, float | None, list
     if current:
         lines.append(" ".join(current))
     mean_conf = round(sum(confs) / len(confs) / 100, 3) if confs else None
-    return "\n".join(lines), mean_conf, words
+    return "\n".join(lines), mean_conf, words, lang
 
 
 def _load_image(data: bytes) -> np.ndarray:
@@ -116,17 +144,17 @@ def _extract_pdf(data: bytes) -> ExtractionResult:
         return ExtractionResult(text=text, method="pdf-text-layer", pages=pages)
 
     # Scanned PDF: OCR the embedded page images.
-    texts, confs, words = [], [], []
+    texts, confs, words, lang = [], [], [], "eng"
     for i, page in enumerate(reader.pages):
         for img in page.images:
-            t, c, w = ocr_image(_load_image(img.data), page=i)
+            t, c, w, lang = ocr_image(_load_image(img.data), page=i)
             texts.append(t)
             words.extend(w)
             if c is not None:
                 confs.append(c)
     if not texts:
         return ExtractionResult(text=text, method="pdf-text-layer", pages=pages)
-    return ExtractionResult(text="\n\n".join(texts), method="pdf-ocr", pages=pages,
+    return ExtractionResult(text="\n\n".join(texts), method=f"pdf-ocr:{lang}", pages=pages,
                             ocr_confidence=round(sum(confs) / len(confs), 3) if confs else None,
                             words=words)
 
@@ -163,8 +191,8 @@ def extract_text(path: Path) -> ExtractionResult:
     if ext in TEXT_EXT:
         return ExtractionResult(text=data.decode("utf-8", errors="ignore"), method="plain-text")
     if ext in IMAGE_EXT:
-        text, conf, words = ocr_image(_load_image(data))
-        return ExtractionResult(text=text, method="tesseract-ocr", ocr_confidence=conf, words=words)
+        text, conf, words, lang = ocr_image(_load_image(data))
+        return ExtractionResult(text=text, method=f"tesseract-ocr:{lang}", ocr_confidence=conf, words=words)
     if ext in AUDIO_EXT:
         return _extract_audio(path)
     raise ValueError(f"Unsupported file type: {ext}")

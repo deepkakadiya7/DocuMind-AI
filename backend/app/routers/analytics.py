@@ -51,3 +51,27 @@ def overview(user: User = Depends(current_user), db: Session = Depends(get_db)):
                       for d in sorted(done, key=lambda d: -(d.risk_score or 0))[:5]],
         "recent_activity": [{"action": a.action, "detail": a.detail, "at": a.created_at} for a in recent],
     }
+
+
+@router.get("/deadlines")
+def deadlines(days: int = 60, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Upcoming and overdue dates pulled from extracted fields (invoice due dates, ID expiry, ...)."""
+    from datetime import date
+    keys = {"due_date": "Payment due", "expiry": "Document expires"}
+    today = date.today()
+    out = []
+    for d in db.query(Document).filter(Document.owner_id == user.id, Document.status == "done").all():
+        for f in d.fields or []:
+            n = f.get("normalized")
+            if f["key"] in keys and isinstance(n, str):
+                try:
+                    due = date.fromisoformat(n)
+                except ValueError:
+                    continue
+                delta = (due - today).days
+                if delta <= days:
+                    amount = next((x["value"] for x in d.fields if x["key"] == "total" and x["value"]), None)
+                    out.append({"document_id": d.id, "case_id": d.case_id, "filename": d.filename,
+                                "kind": keys[f["key"]], "date": n, "days_left": delta, "amount": amount,
+                                "overdue": delta < 0})
+    return sorted(out, key=lambda x: x["date"])

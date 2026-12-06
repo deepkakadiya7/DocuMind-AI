@@ -10,7 +10,7 @@ from ..db import get_db
 from ..deps import audit, current_user, non_demo_user, owned_case, owned_document
 from ..models import Document, User
 from ..schemas import AnalyzeTextIn, DocumentBrief, DocumentOut, ReviewIn
-from ..services import storage
+from ..services import events, storage
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 settings = get_settings()
@@ -37,6 +37,7 @@ async def upload(request: Request, background: BackgroundTasks, case_id: int = F
         db.add(doc)
         db.commit()
         background.add_task(process_document, doc.id)
+        events.publish(user.id, "document.queued", {"document_id": doc.id, "case_id": case_id, "filename": doc.filename})
         created.append(doc)
         audit(db, request, user.id, "document.upload", f"{doc.id}: {doc.filename}")
     return [DocumentBrief.model_validate(d) for d in created]

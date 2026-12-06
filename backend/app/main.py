@@ -15,7 +15,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from .core.config import get_settings
 from .core.ratelimit import limiter
 from .db import Base, engine
-from .routers import admin, analytics, auth, cases, documents, health, search
+from .routers import admin, analytics, auth, cases, documents, events, health, integrations, search
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("documind")
@@ -23,7 +23,7 @@ settings = get_settings()
 
 app = FastAPI(
     title="DocuMind AI",
-    version="2.0.0",
+    version="2.1.0",
     description="AI document intelligence: OCR, classification, entity & PII detection, "
                 "field extraction, compliance scoring and RAG Q&A over case documents.",
     docs_url="/api/docs",
@@ -72,8 +72,16 @@ async def validation_error(_: Request, exc: RequestValidationError):
                                                   "errors": errors})
 
 
-for r in (auth.router, cases.router, documents.router, search.router, analytics.router, admin.router, health.router):
+for r in (auth.router, cases.router, documents.router, search.router, analytics.router, admin.router, health.router,
+          events.router, integrations.router):
     app.include_router(r)
+
+
+@app.on_event("startup")
+async def bind_event_loop():
+    import asyncio
+    from .services import events as event_bus
+    event_bus.bind_loop(asyncio.get_running_loop())
 
 
 @app.on_event("startup")

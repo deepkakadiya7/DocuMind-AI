@@ -17,11 +17,13 @@ SAMPLES = Path(__file__).resolve().parents[2] / "samples"
 
 CASES = [
     ("Vendor payment audit - Q4", "Verify invoices and receipts from Q4 vendors before releasing payment.", "high",
-     ["invoice_acme.pdf", "invoice_mismatch.txt", "receipt_scan.png"]),
+     ["invoice_acme.pdf", "invoice_mismatch.txt", "receipt_scan.png", "invoice_acme_resubmitted.txt"]),
     ("Office lease & NDA review", "Check contract clauses and parties before renewal.", "medium",
      ["service_agreement.docx", "nda_scan.png"]),
     ("Insurance claim #CLM-88231", "Hospital claim with supporting medical and police documents.", "high",
      ["medical_report.pdf", "insurance_claim.txt", "fir_report.txt"]),
+    ("Mobile theft complaint (Hindi FIR)", "Scanned Hindi-language FIR for a stolen phone.", "low",
+     ["hindi_fir_scan.png"]),
 ]
 
 

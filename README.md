@@ -13,6 +13,10 @@ score, and lets you **ask questions across all documents with cited answers (RAG
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
+| Case intelligence (cross-document checks + timeline) | Live pipeline progress |
+|---|---|
+| ![Case intelligence](docs/screenshots/case_intelligence.png) | ![Live](docs/screenshots/live_progress.png) |
+
 ## Features
 
 | Area | What it does |
@@ -28,6 +32,14 @@ score, and lets you **ask questions across all documents with cited answers (RAG
 | **Human-in-the-loop** | Reviewers correct any field; corrections get confidence 1.0, are audited, and compliance is re-run instantly |
 | **Reports** | Case export as PDF report, CSV or JSON |
 | **Analytics** | Throughput, compliance mix, document types, PII found, highest-risk documents, per-step pipeline timings |
+| **Real-time updates** | Server-Sent Events stream every pipeline step (OCR -> classify -> ... -> fraud check) to the UI, plus live toasts and an activity feed; no page refresh or polling |
+| **Case intelligence** | Cross-document analysis of a whole case: linked people / organisations / IDs across documents, consistency checks (claimant vs patient, claim date vs admission date, invoices vs contract value) and a unified case timeline with a case-level risk score |
+| **Fraud & duplicates** | Flags a resubmitted invoice (same number + vendor anywhere in the workspace) as a possible duplicate payment, and near-duplicate / altered copies via character n-gram similarity |
+| **Line-item tables** | Extracts invoice / receipt rows (description, qty, unit price, amount) and checks each row and the column sum against the subtotal |
+| **Deadlines** | Upcoming and overdue payment due dates and document expiries across all cases |
+| **Indian languages** | Hindi and Gujarati OCR, picked automatically when English OCR confidence is low; Hindi field labels (शिकायतकर्ता, आरोपी, मरीज) |
+| **Integrations** | Personal API keys (stored hashed) for scripts / n8n / ERPs, and HMAC-SHA256-signed webhooks on `document.processed` / `document.failed`, with SSRF protection (HTTPS only, public IPs only, DNS pinned, no redirects) |
+| **Mobile capture** | "Scan with camera" on phones uploads straight from the rear camera |
 
 ## Security
 
@@ -58,13 +70,16 @@ flowchart LR
     F -.optional.-> L[Claude structured outputs]
     API --> DB[(SQLite / PostgreSQL)]
     API --> RAG[Hybrid BM25 + vector search<br/>RRF -> cited answers]
+    Q -->|SSE| UI
+    Q -->|signed webhooks| EXT[Your systems]
+    API --> CI[Case intelligence<br/>entity linking + consistency + timeline]
 ```
 
 ```
 backend/app
-  ai/            text_extraction, classifier, entities, fields, summarizer, compliance, search, llm, layoutlm, transcriber, pipeline
-  routers/       auth, cases, documents, search (search + /ask), analytics, admin, health
-  services/      storage (secure uploads), reports (PDF/CSV/JSON)
+  ai/            text_extraction, classifier, entities, fields, line_items, summarizer, compliance, fraud, case_intel, search, llm, layoutlm, transcriber, pipeline
+  routers/       auth, cases, documents, search (search + /ask), analytics, admin, health, events, integrations
+  services/      storage (secure uploads), reports (PDF/CSV/JSON), events (SSE pub/sub), webhooks
   core/          config (env settings), security (bcrypt + JWT), ratelimit
 frontend/src     pages (Dashboard, Cases, CaseDetail, DocumentDetail, Ask, Search, Playground, Admin)
 samples/         fictional demo documents + gold labels
@@ -75,8 +90,10 @@ samples/         fictional demo documents + gold labels
 | Document review (editable fields + confidence) | PII highlighting and masking |
 |---|---|
 | ![Fields](docs/screenshots/doc_fields.png) | ![Entities](docs/screenshots/entities.png) |
-| **Ask your documents (RAG with citations)** | **Playground** |
-| ![Ask](docs/screenshots/ask.png) | ![Playground](docs/screenshots/playground.png) |
+| **Ask your documents (RAG with citations)** | **Duplicate-payment detection** |
+| ![Ask](docs/screenshots/ask.png) | ![Duplicate](docs/screenshots/duplicate_invoice.png) |
+| **Integrations (API keys + signed webhooks)** | **Playground** |
+| ![Integrations](docs/screenshots/integrations.png) | ![Playground](docs/screenshots/playground.png) |
 
 ## Quick start
 
@@ -106,7 +123,7 @@ Optional AI upgrades:
 ## Tests and evaluation
 
 ```bash
-cd backend && pytest -q             # 14 tests: auth, IDOR isolation, upload spoofing, OCR, pipeline, review, exports
+cd backend && pytest -q             # 27 tests: auth, IDOR, upload spoofing, OCR, SSE stream, case intelligence, duplicates, SSRF guard, API keys
 python ../scripts/evaluate.py      # end-to-end run on the labelled sample set
 ```
 

@@ -52,7 +52,7 @@ SCHEMAS: dict[str, dict[str, dict]] = {
         "closing_balance": {"label": "Closing Balance", "patterns": [r"closing\s*balance" + NUM], "type": "money", "required": True},
     },
     "medical_report": {
-        "patient_name": {"label": "Patient Name", "patterns": [r"patient\s*(?:name)?\s*" + V], "required": True},
+        "patient_name": {"label": "Patient Name", "patterns": [r"(?:patient|मरीज|દર્દી)\s*(?:name|का नाम)?\s*" + V], "required": True},
         "age": {"label": "Age", "patterns": [r"age\s*[:\-]?\s*(\d{1,3})"]},
         "date": {"label": "Report Date", "patterns": [r"(?:report|collection|visit|admission)?\s*date\s*" + DATE], "type": "date"},
         "doctor": {"label": "Doctor", "patterns": [r"(?:doctor|physician|consultant|referred\s*by)\s*[:\-]?\s*((?:dr\.?\s*)?.+?)(?:\n|$)"]},
@@ -70,8 +70,8 @@ SCHEMAS: dict[str, dict[str, dict]] = {
         "case_number": {"label": "Case / FIR No.", "patterns": [r"(?:fir|case|complaint)\s*(?:no|number)\.?\s*[:#\-]?\s*([A-Z0-9/\-]{2,})"], "required": True},
         "date": {"label": "Date", "patterns": [r"date\s*(?:of\s*(?:report|incident|filing))?" + DATE], "type": "date", "required": True},
         "police_station": {"label": "Police Station / Court", "patterns": [r"(?:police\s*station|p\.s\.|court)\s*" + V]},
-        "complainant": {"label": "Complainant / Petitioner", "patterns": [r"(?:complainant|petitioner|informant)\s*(?:name)?\s*" + V], "required": True},
-        "accused": {"label": "Accused / Respondent", "patterns": [r"(?:accused|respondent)\s*(?:name)?\s*" + V]},
+        "complainant": {"label": "Complainant / Petitioner", "patterns": [r"(?:complainant|petitioner|informant|शिकायतकर्ता|फरियादी)\s*(?:name)?\s*" + V], "required": True},
+        "accused": {"label": "Accused / Respondent", "patterns": [r"(?:accused|respondent|आरोपी)\s*(?:name)?\s*" + V]},
         "sections": {"label": "Sections", "patterns": [r"(?:u/s|under\s*sections?|sections?)\s*[:\-]?\s*([\d\w,/ ()]+?(?:ipc|bns|act)?)\s*(?:\n|$)"]},
     },
     "resume": {

@@ -19,21 +19,25 @@ from pathlib import Path
 from ..core.config import get_settings
 from ..db import SessionLocal
 from ..models import Chunk, Document
-from . import classifier, compliance, entities as ner, fields as field_extractor, llm, search, summarizer
+from ..services import events, webhooks
+from . import classifier, compliance, entities as ner, fields as field_extractor, fraud, line_items, llm, search, summarizer
 from .text_extraction import extract_text
 
 log = logging.getLogger("documind.pipeline")
 
 
 class _Timer:
-    def __init__(self):
+    def __init__(self, on_step=None):
         self.timings: dict[str, float] = {}
+        self.on_step = on_step
 
     def __call__(self, name):
         timer = self
 
         class _Ctx:
             def __enter__(self):
+                if timer.on_step:
+                    timer.on_step(name)
                 self.t0 = time.perf_counter()
 
             def __exit__(self, *exc):
@@ -41,10 +45,11 @@ class _Timer:
         return _Ctx()
 
 
-def analyze_text(text: str, ocr_confidence: float | None = None, words=None, image_path: Path | None = None) -> dict:
-    """Pure function: run every AI stage on already-extracted text."""
+def analyze_text(text: str, ocr_confidence: float | None = None, words=None, image_path: Path | None = None,
+                 on_step=None) -> dict:
+    """Pure function: run every AI stage on already-extracted text. `on_step(name)` reports progress."""
     settings = get_settings()
-    t = _Timer()
+    t = _Timer(on_step)
     engine = ["tfidf-logreg", "regex-ner", "textrank"]
 
     with t("classify"):
@@ -85,38 +90,57 @@ def analyze_text(text: str, ocr_confidence: float | None = None, words=None, ima
                 if f and item["value"] and (not f["value"] or f["confidence"] < 0.6):
                     f.update(value=item["value"], confidence=0.88, source="claude")
 
+    items, line_rules = [], []
+    if doc_type in {"invoice", "receipt"}:
+        with t("line_items"):
+            items = line_items.extract_line_items(text)
+            num = {f["key"]: f["normalized"] for f in fields if isinstance(f.get("normalized"), float)}
+            line_rules = line_items.validate(items, num.get("subtotal"), num.get("total"))
+
     with t("compliance"):
-        status, rules, risk = compliance.evaluate(doc_type, fields, ents, text, ocr_confidence)
+        status, rules, risk = compliance.evaluate(doc_type, fields, ents, text, ocr_confidence, line_rules)
 
     return {
         "classification": cls, "doc_type": doc_type, "entities": ents,
         "pii": [e for e in ents if e["pii"]], "fields": fields, "summary": summary,
         "key_points": key_points, "compliance_status": status, "compliance": rules,
-        "risk_score": risk, "timings": t.timings, "engine": " + ".join(engine),
+        "risk_score": risk, "timings": t.timings, "line_items": items, "engine": " + ".join(engine),
         "redacted_text": ner.redact(text, ents),
     }
 
 
+STEPS = ["extract_text", "classify", "entities", "fields", "summarize", "line_items", "compliance", "fraud", "index"]
+
+
 def process_document(document_id: int) -> None:
-    """Background job: runs the full pipeline and persists results."""
+    """Background job: runs the full pipeline, persists results and streams progress live."""
     settings = get_settings()
     db = SessionLocal()
+    owner_id = None
     try:
         doc = db.get(Document, document_id)
         if not doc:
             return
+        owner_id = doc.owner_id
+        base = {"document_id": doc.id, "case_id": doc.case_id, "filename": doc.filename}
+
+        def step(name):
+            events.publish(owner_id, "document.step", {**base, "step": name,
+                                                        "progress": round((STEPS.index(name) if name in STEPS else 0) / len(STEPS), 2)})
+
         doc.status = "processing"
         db.commit()
         started = time.perf_counter()
         path = settings.storage_dir / doc.stored_name
 
+        step("extract_text")
         t0 = time.perf_counter()
         extracted = extract_text(path)
         extract_ms = round((time.perf_counter() - t0) * 1000, 1)
         text = extracted.text.strip()
 
         result = analyze_text(text, extracted.ocr_confidence, extracted.words,
-                              path if path.suffix.lower() in {".png", ".jpg", ".jpeg"} else None)
+                              path if path.suffix.lower() in {".png", ".jpg", ".jpeg"} else None, on_step=step)
 
         doc.text = text
         doc.extraction_method = extracted.method
@@ -129,21 +153,32 @@ def process_document(document_id: int) -> None:
         doc.fields = result["fields"]
         doc.entities = result["entities"]
         doc.pii = result["pii"]
-        doc.compliance_status = result["compliance_status"]
-        doc.compliance = result["compliance"]
-        doc.risk_score = result["risk_score"]
+        doc.line_items = result["line_items"]
         doc.ai_engine = result["engine"]
-        doc.step_timings = {"extract_text": extract_ms, **result["timings"],
-                            "total": round((time.perf_counter() - started) * 1000, 1)}
 
+        step("fraud")
+        t1 = time.perf_counter()
+        others = (db.query(Document).filter(Document.owner_id == doc.owner_id, Document.id != doc.id,
+                                            Document.status == "done").order_by(Document.id.desc()).limit(500).all())
+        fraud_rules = fraud.check(doc, others)
+        doc.compliance_status, doc.compliance, doc.risk_score = compliance.summarize(result["compliance"] + fraud_rules)
+        fraud_ms = round((time.perf_counter() - t1) * 1000, 1)
+
+        step("index")
         db.query(Chunk).filter(Chunk.document_id == doc.id).delete()
         for i, piece in enumerate(search.chunk_text(text)):
             db.add(Chunk(document_id=doc.id, owner_id=doc.owner_id, idx=i, text=piece))
 
+        doc.step_timings = {"extract_text": extract_ms, **result["timings"], "fraud": fraud_ms,
+                            "total": round((time.perf_counter() - started) * 1000, 1)}
         doc.status = "done"
         doc.error = None
         doc.processed_at = datetime.now(timezone.utc)
         db.commit()
+        payload = {**base, "status": "done", "doc_type": doc.doc_type, "compliance_status": doc.compliance_status,
+                   "risk_score": doc.risk_score, "total_ms": doc.step_timings["total"]}
+        events.publish(owner_id, "document.done", payload)
+        webhooks.dispatch(owner_id, "document.processed", payload)
     except Exception as exc:
         log.exception("Processing failed for document %s", document_id)
         db.rollback()
@@ -152,5 +187,9 @@ def process_document(document_id: int) -> None:
             doc.status = "failed"
             doc.error = str(exc)[:500]
             db.commit()
+            events.publish(doc.owner_id, "document.failed", {"document_id": doc.id, "case_id": doc.case_id,
+                                                             "filename": doc.filename, "error": doc.error})
+            webhooks.dispatch(doc.owner_id, "document.failed", {"document_id": doc.id, "filename": doc.filename,
+                                                                "error": doc.error})
     finally:
         db.close()

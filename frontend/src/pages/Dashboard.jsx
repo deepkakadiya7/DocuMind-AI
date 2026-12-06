@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, AlertTriangle, FileText, FolderKanban, Gauge, ShieldAlert, Timer } from "lucide-react";
+import { Activity, AlertTriangle, CalendarClock, FileText, FolderKanban, Gauge, ShieldAlert, Timer } from "lucide-react";
+import { useLive } from "../lib/live";
 import { api, fmtDate, pct } from "../lib/api";
 import { ComplianceBadge, Empty, PageHeader, RiskBar, Spinner, Stat, TYPE_LABELS } from "../components/ui";
 
@@ -17,7 +18,14 @@ function ChartCard({ title, children, className = "" }) {
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
-  useEffect(() => { api("/analytics/overview").then(setData); }, []);
+  const [deadlines, setDeadlines] = useState([]);
+  const [feed, setFeed] = useState([]);
+  const refresh = () => { api("/analytics/overview").then(setData); api("/analytics/deadlines").then(setDeadlines); };
+  useEffect(refresh, []);
+  useLive((event, d) => {
+    if (event === "activity") setFeed((f) => [{ action: d.action, detail: d.detail, at: new Date(d.ts * 1000).toISOString() }, ...f].slice(0, 8));
+    if (event === "document.done") refresh();
+  });
   if (!data) return <Spinner />;
   const t = data.totals;
   if (!t.documents) return (
@@ -68,6 +76,18 @@ export default function Dashboard() {
         </ChartCard>
       </div>
 
+      {deadlines.length > 0 && (
+        <div className="card mt-4 p-5">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium text-slate-300"><CalendarClock size={16} /> Upcoming deadlines</div>
+          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{deadlines.map((d, i) => (
+            <Link key={i} to={`/documents/${d.document_id}`} className="flex items-center justify-between rounded-xl bg-white/5 p-3 hover:bg-white/10">
+              <div className="min-w-0"><div className="truncate text-sm text-slate-200">{d.filename}</div><div className="text-xs text-slate-500">{d.kind}{d.amount ? ` · ${d.amount}` : ""} · {d.date}</div></div>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${d.overdue ? "bg-rose-500/15 text-rose-300" : d.days_left <= 7 ? "bg-amber-500/15 text-amber-300" : "bg-slate-500/15 text-slate-300"}`}>
+                {d.overdue ? `${-d.days_left}d overdue` : d.days_left === 0 ? "today" : `in ${d.days_left}d`}</span>
+            </Link>))}</div>
+        </div>
+      )}
+
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <ChartCard title="Documents by type">
           <ResponsiveContainer width="100%" height={Math.max(160, data.by_type.length * 34)}>
@@ -95,9 +115,9 @@ export default function Dashboard() {
               {data.pii.map((p) => <span key={p.label} className="rounded-xl bg-white/5 px-3 py-2 text-sm ring-1 ring-white/10"><span className="text-slate-400">{p.label}</span> <span className="ml-1 font-semibold text-white tabular-nums">{p.count}</span></span>)}
             </div>
           ) : <div className="text-sm text-slate-500">No PII found.</div>}
-          <div className="mt-5 mb-2 flex items-center gap-1 text-sm font-medium text-slate-300"><Activity size={14} /> Recent activity</div>
+          <div className="mt-5 mb-2 flex items-center gap-1 text-sm font-medium text-slate-300"><Activity size={14} /> Recent activity <span className="ml-1 h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" title="live" /></div>
           <ul className="space-y-1.5 text-xs text-slate-400">
-            {data.recent_activity.slice(0, 5).map((a, i) => <li key={i} className="flex justify-between gap-2"><span className="truncate">{a.action}{a.detail ? ` · ${a.detail}` : ""}</span><span className="shrink-0 text-slate-500">{fmtDate(a.at)}</span></li>)}
+            {[...feed, ...data.recent_activity].slice(0, 6).map((a, i) => <li key={i} className="flex justify-between gap-2"><span className="truncate">{a.action}{a.detail ? ` · ${a.detail}` : ""}</span><span className="shrink-0 text-slate-500">{fmtDate(a.at)}</span></li>)}
           </ul>
         </ChartCard>
       </div>

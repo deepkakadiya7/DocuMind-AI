@@ -27,7 +27,7 @@ def _gstin_checksum_ok(gstin: str) -> bool:
 
 
 def evaluate(doc_type: str, fields: list[dict], entities: list[dict], text: str,
-             ocr_confidence: float | None) -> tuple[str, list[dict], float]:
+             ocr_confidence: float | None, extra_rules: list[dict] | None = None) -> tuple[str, list[dict], float]:
     results: list[dict] = []
 
     for f in fields:
@@ -88,6 +88,12 @@ def evaluate(doc_type: str, fields: list[dict], entities: list[dict], text: str,
     if len(text.strip()) < 30:
         results.append(_rule("quality.empty", "FAIL", "Almost no text could be extracted", "high"))
 
+    results.extend(extra_rules or [])
+    return summarize(results)
+
+
+def summarize(results: list[dict]) -> tuple[str, list[dict], float]:
+    """Overall PASS/WARN/FAIL and a 0-100 risk score from individual rule results."""
     weights = {"high": 30, "medium": 12, "low": 5}
     risk = 0.0
     for r in results:

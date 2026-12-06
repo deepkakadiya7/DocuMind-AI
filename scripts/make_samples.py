@@ -168,3 +168,44 @@ The injured person, Ravi Kumar Patel, was taken to Sunrise Multispeciality Hospi
 The vehicle number could not be noted. Investigation is in progress.
 """)
 print("samples written to", OUT)
+
+# A resubmitted copy of the Acme invoice (same number, same vendor) -> duplicate-payment check.
+(OUT / "invoice_acme_resubmitted.txt").write_text("""TAX INVOICE (COPY)
+Invoice No: INV-2026-0142
+Invoice Date: 14/11/2026
+Due Date: 14/12/2026
+Vendor: Acme Analytics Pvt Ltd
+Bill To: Northwind Logistics LLP
+GSTIN: 27AAPFU0939F1ZV
+Document AI platform licence          1      40,000.00   40,000.00
+Implementation & training (hours)    20         500.00   10,000.00
+Subtotal: 50,000.00
+GST (18%): 9,000.00
+Total Amount: 59,000.00
+Payment terms net 30.
+""")
+
+# Hindi-language police complaint (scanned) -> multilingual OCR.
+hfont = ImageFont.truetype("/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf", 30)
+lfont = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 28)
+hlines = [  # (devanagari part, latin part) - the Devanagari font has no Latin glyphs
+    ("प्रथम सूचना रिपोर्ट", ""),
+    ("", "FIR No: 0518/2026"),
+    ("", "Police Station: Maninagar, Ahmedabad"),
+    ("", "Date: 04/11/2026"),
+    ("शिकायतकर्ता: ", "Ravi Kumar Patel"),
+    ("घटना: मोबाइल फोन चोरी हो गया है।", ""),
+    ("आरोपी: अज्ञात व्यक्ति", ""),
+    ("", "Sections: 379 IPC"),
+]
+img = Image.new("L", (1240, 60 + 52 * len(hlines)), 250)
+d = ImageDraw.Draw(img)
+for i, (hi, en) in enumerate(hlines):
+    x = 50
+    if hi:
+        d.text((x, 30 + 52 * i), hi, fill=20, font=hfont)
+        x += int(d.textlength(hi, font=hfont)) + 6
+    if en:
+        d.text((x, 36 + 52 * i), en, fill=20, font=lfont)
+img.rotate(0.8, expand=True, fillcolor=250, resample=Image.BICUBIC).save(OUT / "hindi_fir_scan.png")
+print("extra samples written")

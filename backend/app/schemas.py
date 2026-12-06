@@ -95,6 +95,7 @@ class DocumentOut(DocumentBrief):
     entities: list
     pii: list
     compliance: list
+    line_items: list
     step_timings: dict
     ai_engine: str | None
     processed_at: datetime | None
