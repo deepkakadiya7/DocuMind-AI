@@ -3,7 +3,7 @@
 [![CI](https://github.com/deepkakadiya7/DocuMind-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/deepkakadiya7/DocuMind-AI/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.13-blue) ![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688) ![React](https://img.shields.io/badge/React-19-61dafb) ![License](https://img.shields.io/badge/license-MIT-green)
 
-**Live demo:** _coming soon_ - click **"Try the live demo"** on the sign-in page, no signup needed.
+**Live demo:** https://documind-ai-s2cf.onrender.com - click **"Try the live demo"** on the sign-in page, no signup needed.
 
 DocuMind AI turns unstructured case evidence - invoices, receipts, contracts, medical reports, police FIRs,
 insurance claims, ID documents, scanned images, Word files and audio - into structured, reviewable,
@@ -118,7 +118,7 @@ not a general accuracy claim.
 ## Deploy
 
 The repo includes a `Dockerfile` (multi-stage: builds the React app, then a slim Python + Tesseract image)
-and a `render.yaml` blueprint for a one-click deploy on Render's free tier. The free tier has an ephemeral
+and a `render.yaml` blueprint for a one-click deploy on Render's free tier (the live demo runs there; the first request after idle takes ~50 s to wake up). The free tier has an ephemeral
 disk, so the demo workspace is re-seeded on every restart.
 
 ## Credits

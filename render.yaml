@@ -13,6 +13,6 @@ services:
       - key: DEMO_MODE
         value: "true"
       - key: CORS_ORIGINS
-        value: https://documind-ai.onrender.com
+        value: https://documind-ai-s2cf.onrender.com
       - key: ANTHROPIC_API_KEY
         sync: false
