@@ -26,13 +26,26 @@ def transcribe(path: str) -> dict:
 
 
 def _run(path: str) -> dict:
-    segments, info = _model().transcribe(path, vad_filter=True, beam_size=1, word_timestamps=True,
-                                         condition_on_previous_text=False)
-    lines, words = [], []
+    out = _decode(path, vad=True)
+    # Voice-activity detection can drop quiet or synthetic speech; if most of the audio was
+    # discarded, decode again without it.
+    if out["duration"] and out["speech_s"] < 0.5 * out["duration"]:
+        alt = _decode(path, vad=False)
+        if len(alt["words"]) > len(out["words"]):
+            out = alt
+    out.pop("speech_s")
+    return out
+
+
+def _decode(path: str, vad: bool) -> dict:
+    segments, info = _model().transcribe(path, vad_filter=vad, beam_size=5, word_timestamps=True,
+                                         condition_on_previous_text=False, temperature=0.0)
+    lines, words, speech = [], [], 0.0
     for seg in segments:  # generator: decoding happens while iterating
+        speech += seg.end - seg.start
         lines.append(seg.text.strip())
         for w in seg.words or []:
             words.append({"text": w.word.strip(), "start": round(w.start, 2), "end": round(w.end, 2),
                           "conf": round(w.probability, 3)})
     return {"text": "\n".join(line for line in lines if line), "language": info.language,
-            "duration": round(info.duration, 1), "words": words}
+            "duration": round(info.duration, 1), "words": words, "speech_s": speech}

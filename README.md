@@ -147,7 +147,7 @@ not a general accuracy claim.
 
 The repo includes a `Dockerfile` (multi-stage: builds the React app, then a slim Python + Tesseract image)
 and a `render.yaml` blueprint for a one-click deploy on Render's free tier (the live demo runs there; the first request after idle takes ~50 s to wake up). The free tier has an ephemeral
-disk, so the demo workspace is re-seeded on every restart. The image bundles Whisper tiny and the YuNet face
+disk, so the demo workspace is re-seeded on every restart. The image bundles Whisper base and the YuNet face
 detector, so nothing is downloaded at runtime; on the 512 MB plan Whisper is loaded per recording
 (`WHISPER_KEEP_LOADED=false`).
 

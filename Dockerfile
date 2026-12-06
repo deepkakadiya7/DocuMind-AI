@@ -17,13 +17,13 @@ COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt
 
 # Bundle the models so the container needs no downloads at runtime:
-#   * Whisper tiny (CTranslate2 int8, ~75 MB) for speech-to-text
+#   * Whisper base (CTranslate2 int8, ~145 MB) for speech-to-text
 #   * YuNet face detector (OpenCV Zoo, MIT licence, ~230 KB) for face blurring
-RUN python -c "from faster_whisper import download_model; download_model('tiny', output_dir='/app/models/whisper-tiny')"
+RUN python -c "from faster_whisper import download_model; download_model('base', output_dir='/app/models/whisper-base')"
 ADD https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx /app/models/face_detection_yunet_2023mar.onnx
 RUN python -c "import cv2; cv2.FaceDetectorYN.create('/app/models/face_detection_yunet_2023mar.onnx', '', (320, 320)); print('face model ok')" \
  && chmod -R a+rX /app/models
-ENV ENABLE_WHISPER=true WHISPER_MODEL=/app/models/whisper-tiny FACE_MODEL=/app/models/face_detection_yunet_2023mar.onnx \
+ENV ENABLE_WHISPER=true WHISPER_MODEL=/app/models/whisper-base FACE_MODEL=/app/models/face_detection_yunet_2023mar.onnx \
     HF_HUB_OFFLINE=1
 COPY backend/ backend/
 COPY samples/ samples/

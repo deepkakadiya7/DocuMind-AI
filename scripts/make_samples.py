@@ -281,7 +281,7 @@ def voice_statement(name="victim_statement.ogg"):
         return
     with tempfile.TemporaryDirectory() as tmp:
         wav = f"{tmp}/s.wav"
-        subprocess.run(["espeak-ng", "-v", "en-us", "-s", "140", "-w", wav,
+        subprocess.run(["espeak-ng", "-v", "en-us", "-s", "125", "-g", "4", "-w", wav,
                         "This is a statement from Rahul Mehta about the stolen phone. My mobile number is plus nine one, "
                         "nine eight seven six five, four three two one zero. The phone was taken on twenty eighth "
                         "November near the bus stand."], check=True)
